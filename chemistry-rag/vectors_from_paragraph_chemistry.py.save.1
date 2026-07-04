@@ -1,0 +1,86 @@
+t contain specific answers to each question. Each question must be on its own line. Just list the questions without any introductory text or numbers.",
+            },
+            {
+                "role": "user",
+                "content": source_text,
+            }
+        ],
+        model=MODEL_NAME,
+        stream=False,
+    )
+    return chat_completion.choices[0].message.content
+
+def agen(source_text, question):
+    client = _make_client()
+
+    chat_completion = client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a high school chemistry teacher. Answer the student question strictly based on the context below.\n" + source_text,
+            },
+            {
+                "role": "user",
+                "content": question,
+            }
+        ],
+        model=MODEL_NAME,
+        stream=False,
+    )
+    return chat_completion.choices[0].message.content
+
+def main():
+    results = []
+    arguments = sys.argv[1:]
+
+    if len(arguments) < 2:
+        print("Usage: python3 vectors_from_paragraph_chemistry.py <input.txt> <output.csv>")
+        sys.exit(1)
+
+    with open(arguments[0], 'r', newline='') as txtfile:
+        txt_data = txtfile.read()
+
+    # Fix: use blank-line splitting to separate chapters/paragraphs
+    paras = re.split(r'\n\s*\n', txt_data.strip())
+
+    # Limit to first 5 paragraphs
+    total = min(5, len(paras))
+
+    for i, p in enumerate(paras):
+        if i >= 5:
+            break
+
+        p = p.strip()
+        if not p:
+            continue
+
+        print(f"{i + 1} of {total}")
+
+        # Generate summary once and reuse (avoid duplicate calls)
+        summary = summarize(p)
+
+        # Generate questions
+        qs = qgen(p)
+
+        for q in qs.splitlines():
+            q = q.strip()
+            if not q or not q.endswith("?"):
+                continue
+
+            print(f"  question: {q}")
+            time.sleep(2)
+            answer = agen(p, q)
+
+            # CSV row: paragraph, summary, question, answer
+            results.append([p, summary, q, answer])
+
+    with open(arguments[1], 'w', newline='', encoding='utf-8') as csvfile:
+        writer = csv.writer(csvfile)
+        writer.writerow(["paragraph", "summary", "question", "answer"])
+        for row in results:
+            writer.writerow(row)
+
+    print(f"\nDone. {len(results)} rows written to {arguments[1]}")
+
+if __name__ == "__main__":
+    main()

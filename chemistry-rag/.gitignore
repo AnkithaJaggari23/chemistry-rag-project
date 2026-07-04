@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+models/
+qdrant_snapshots/
+qdrant_storage/
+*.zip
+*.save
+.env
